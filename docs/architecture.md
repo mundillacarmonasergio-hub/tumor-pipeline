@@ -7,6 +7,9 @@ flowchart LR
     CSV["External CSV"] --> PY["Python ingestion"]
     PY --> RAW[("PostgreSQL: raw.tumores")]
     RAW --> STG["dbt: stg_tumores"]
+    STG --> ML["dbt: ml_tumor_classification"]
+    ML --> MODEL["Downstream ML (out of scope)"]
+    ML --> QA
     STG --> M1["dbt: mart_tumor_type_summary"]
     STG --> M2["dbt: mart_country_summary"]
     M1 --> BI["BI / SQL consumers"]
@@ -25,6 +28,7 @@ flowchart LR
 |---|---|---|
 | Raw | One CSV record | Preserve source values as strings, with CSV missing-value parsing |
 | Staging | One source record | Normalize strings and cast types |
+| ML | One labeled source record | Explicit feature allowlist and binary target; see [ML contract](ml-consumption.md) |
 | Tumor type mart | One normalized tumor type label | Descriptive counts, mean age and presence-flag breakdown |
 | Country mart | One normalized country label | Descriptive counts by label and dataset proportions |
 
