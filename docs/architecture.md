@@ -45,7 +45,7 @@ The Airflow DAG runs ingestion followed by dbt build, which tests dependencies i
 ## Next milestones
 
 1. Run the entire DAG on a fresh checkout, record the output of dbt tests and verify the actual input row count.
-2. Add a small, synthetic fixture and a reproducible integration test.
-3. Measure the COPY benchmark and investigate stable source identifiers across snapshots.
+2. Synthetic fixture, integration checks and dbt build passed CI; repeat on the original dataset.
+3. The 1,000-row COPY benchmark is recorded; measure at 250,000 rows and investigate stable source identifiers across snapshots.
 4. Publish a dashboard using only aggregate, non-identifying data.
 5. Add CI and dependency locking after validating the versions in a clean environment.
