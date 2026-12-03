@@ -5,3 +5,5 @@ sources:
     schema: raw
     tables:
       - name: tumores
+      - name: ingestion_audit
+        description: Successful transactional source loads and snapshot checksums.
