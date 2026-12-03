@@ -1,6 +1,6 @@
-# Tumor Pipeline | Healthcare Data Engineering
+# Tumor Pipeline | Data Engineering for ML Classification
 
-A reproducible, local **ELT pipeline** that ingests an external brain-tumor CSV into PostgreSQL, standardizes data with dbt, builds analytical marts and runs data-quality checks through Apache Airflow.
+A reproducible, local **ELT pipeline** that ingests an external brain-tumor CSV into PostgreSQL, standardizes data with dbt, builds a dedicated supervised-learning input table, supplementary analytical marts and runs data-quality checks through Apache Airflow.
 
 **Portfolio project · Python · PostgreSQL · dbt · Airflow · Docker**
 
@@ -13,6 +13,9 @@ flowchart LR
     CSV["External CSV"] --> PY["Python / streaming COPY"]
     PY --> RAW[("raw.tumores")]
     RAW --> STG["dbt staging"]
+    STG --> ML["ML feature and label table"]
+    ML --> MODEL["Downstream binary classifier (out of scope)"]
+    ML --> QA
     STG --> M1["Tumor type mart"]
     STG --> M2["Country mart"]
     M1 --> BI["SQL / BI consumers"]
@@ -36,7 +39,7 @@ See [architecture and design decisions](docs/architecture.md) for model grain, f
 | Transformation | dbt SQL models, reusable Yes/No macro, explicit types |
 | Orchestration | Airflow DAG: ingestion → dbt build (dependency-aware tests) |
 | Data quality | Key uniqueness, non-null checks, accepted values, age range and aggregate reconciliation |
-| Consumption | Two analytical marts ready for SQL exploration and future BI integration |
+| Consumption | Dedicated candidate ML training dataset plus two supplementary analytical marts |
 | Environment | Docker Compose and environment-based configuration |
 
 ### Data model
@@ -45,6 +48,7 @@ See [architecture and design decisions](docs/architecture.md) for model grain, f
 |---|---|---|
 | `raw.tumores` | One source record | Table |
 | `staging.stg_tumores` | One standardized source record | View |
+| `staging_ml.ml_tumor_classification` | One labeled source record | Table |
 | `staging_marts.mart_tumor_type_summary` | One normalized tumor type label | Table |
 | `staging_marts.mart_country_summary` | One normalized country label | Table |
 
@@ -70,6 +74,10 @@ docker compose logs airflow | grep "Password for user"
 On PowerShell, use `Copy-Item .env.example .env` and `docker compose logs airflow | Select-String "Password for user"`.
 
 Open Airflow at http://localhost:8080, sign in as `admin` with the generated password, and trigger the `tumor_pipeline` DAG. Its two tasks execute in sequence. PostgreSQL is exposed locally on port 5440.
+
+### Primary output: classification dataset
+
+The new model exposes an explicit candidate feature allowlist and binary label: 0 benign, 1 malignant. Potential post-outcome variables are excluded by default. See [ML consumption contract](docs/ml-consumption.md) for exclusions, split strategy and caveats. Source provenance and timing are not established; no claim that leakage is eliminated. The new ML tests are pending a fresh CI result.
 
 ### Explore the outputs
 
@@ -105,6 +113,7 @@ airflow/
 dbt_project/
   models/staging/
   models/marts/
+  models/ml/
   macros/
   tests/
 ingest/ingest.py
@@ -131,7 +140,7 @@ See [benchmark methodology](docs/benchmark.md). CI run [#3](https://github.com/m
 - [x] Verify synthetic PostgreSQL/dbt CI
 - [ ] Lock dependencies and configure scheduled execution
 
-No clinical classification model is included.
+The project supplies candidate data for downstream ML; no clinical classifier, trained model or diagnostic claim is included.
 
 ---
 
