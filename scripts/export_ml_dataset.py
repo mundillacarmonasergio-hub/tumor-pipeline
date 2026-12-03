@@ -12,11 +12,10 @@ from pathlib import Path
 from psycopg2 import sql
 from ingest.ingest import connect
 
-FEATURES = ("age", "gender", "smoking_history", "alcohol_consumption",
-            "head_injury_history", "chronic_illness", "diabetes", "family_history")
-TARGET = "target_malignant"
-METADATA = ("record_id", "source_sha256")
-COLUMNS = METADATA + FEATURES + (TARGET,)
+from scripts.ml_contract import (
+    COLUMNS, FEATURES, FEATURE_TYPES, METADATA, TARGET, TARGET_MAPPING,
+    VERSION, verify_bundle,
+)
 
 
 def sha256(path):
@@ -42,6 +41,9 @@ def export(output):
                 if not source:
                     raise ValueError("No successful source load")
                 digest, source_rows = source
+                cur.execute("SELECT count(*) FROM raw.tumores")
+                if cur.fetchone()[0] != source_rows:
+                    raise ValueError("Raw row count differs from audited source")
                 cur.execute("SELECT count(*), count(*) FILTER (WHERE source_sha256 IS DISTINCT FROM %s), count(DISTINCT record_id), count(*) FILTER (WHERE target_malignant IS NULL OR target_malignant NOT IN (0,1)) FROM staging_ml.ml_tumor_classification", (digest,))
                 rows, stale, unique_ids, invalid_labels = cur.fetchone()
                 if not rows or stale or unique_ids != rows or invalid_labels:
@@ -49,6 +51,24 @@ def export(output):
                 cur.execute("SELECT count(*) FROM staging.stg_tumores WHERE tumor_type IN ('benign','malignant')")
                 if rows != cur.fetchone()[0]:
                     raise ValueError("ML row count differs from eligible staging records")
+                differences = sql.SQL(" OR ").join(
+                    sql.SQL("m.{0} IS DISTINCT FROM s.{0}").format(sql.Identifier(f))
+                    for f in FEATURES)
+                cur.execute(sql.SQL("""
+                    SELECT EXISTS (
+                        SELECT 1 FROM staging_ml.ml_tumor_classification m
+                        FULL OUTER JOIN (
+                            SELECT * FROM staging.stg_tumores
+                            WHERE tumor_type IN ('benign','malignant')
+                        ) s USING (record_id)
+                        WHERE m.record_id IS NULL OR s.record_id IS NULL
+                           OR m.target_malignant IS DISTINCT FROM
+                              CASE s.tumor_type WHEN 'benign' THEN 0 WHEN 'malignant' THEN 1 END
+                           OR {}
+                    )
+                """).format(differences))
+                if cur.fetchone()[0]:
+                    raise ValueError("ML values differ from current staging data")
                 cur.execute("SELECT target_malignant,count(*) FROM staging_ml.ml_tumor_classification GROUP BY 1 ORDER BY 1")
                 classes = {str(label): count for label,count in cur.fetchall()}
                 if set(classes) != {"0","1"}:
@@ -67,12 +87,13 @@ def export(output):
                     raise ValueError("CSV serialization violates contract")
             dataset_hash = sha256(dataset)
             manifest = {
-                "contract_version": "1.0", "created_at_utc": datetime.now(timezone.utc).isoformat(),
+                "contract_version": VERSION, "created_at_utc": datetime.now(timezone.utc).isoformat(),
                 "source_sha256": digest, "source_rows": source_rows,
                 "dataset_sha256": dataset_hash, "dataset_rows": rows,
                 "excluded_rows": source_rows-rows, "class_counts": classes,
                 "missing_feature_counts": missing, "features": list(FEATURES),
-                "target": TARGET, "target_mapping": {"0":"benign","1":"malignant"},
+                "target": TARGET, "target_mapping": TARGET_MAPPING,
+                "feature_types": FEATURE_TYPES,
                 "metadata": list(METADATA),
                 "limitations": "Educational data; provenance and feature timing unverified. No clinical validation."
             }
@@ -80,6 +101,7 @@ def export(output):
             with zipfile.ZipFile(archive,"w",compression=zipfile.ZIP_DEFLATED) as z:
                 z.write(dataset,"dataset.csv")
                 z.writestr("manifest.json",json.dumps(manifest,indent=2)+"\n")
+            verify_bundle(archive)
             destination = output / f"ml-{digest}-{dataset_hash}.zip"
             os.replace(archive,destination)
             print(json.dumps({"bundle":str(destination),**manifest},indent=2))
