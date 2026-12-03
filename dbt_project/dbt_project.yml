@@ -10,3 +10,7 @@ models:
     marts:
       +materialized: table
       +schema: marts
+
+    ml:
+      +materialized: table
+      +schema: ml
