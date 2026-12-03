@@ -15,4 +15,13 @@ Set POSTGRES_HOST, POSTGRES_PORT, POSTGRES_USER, POSTGRES_PASSWORD and POSTGRES_
 
 Report the hardware, PostgreSQL version, row count, median times and ratio. Record the full DAG duration separately.
 
-**No measured performance results are published yet.** The expected gain from bulk loading is a hypothesis until benchmarked in the actual environment.
+## Measured synthetic CI result (2026-12-03)
+
+[GitHub Actions run 47152356895](https://github.com/mundillacarmonasergio-hub/tumor-pipeline/actions/runs/47152356895), PostgreSQL 16, Ubuntu GitHub-hosted runner, 1,000 synthetic rows, three runs per method:
+
+| Method | Median elapsed |
+|---|---:|
+| pandas / to_sql | 0.071717495 s |
+| PostgreSQL COPY | 0.004187239 s |
+
+Ratio = 0.071717495 / 0.004187239 = 17.13x; elapsed-time reduction = 94.16%. CI also passed 16 dbt data tests and 3 models. These timings exclude the full DAG, commit and snapshot hashing. They cannot be extrapolated to the original dataset; run the 250,000-row benchmark and the original full pipeline separately.
