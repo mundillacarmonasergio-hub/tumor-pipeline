@@ -2,7 +2,8 @@
 -- Explicit allowlist: no treatment, survival, tumor-presence flag or post-diagnosis proxies.
 -- Feature availability before classification must be verified with source provenance.
 select
-    record_id,
+    s.record_id,
+    audit.file_sha256 as source_sha256,
     age,
     gender,
     smoking_history,
@@ -13,5 +14,9 @@ select
     family_history,
     case tumor_type when 'benign' then 0 when 'malignant' then 1 end
         as target_malignant
-from {{ ref('stg_tumores') }}
+from {{ ref('stg_tumores') }} s
+cross join (
+    select file_sha256 from {{ source('raw', 'ingestion_audit') }}
+    order by run_id desc limit 1
+) audit
 where tumor_type in ('benign', 'malignant')
