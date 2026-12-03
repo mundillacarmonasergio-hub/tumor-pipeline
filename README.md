@@ -94,7 +94,7 @@ These counts and percentages refer to dataset labels, not disease incidence or c
 - Mart tests check that aggregate counts reconcile to staging, and that component counts add up.
 - The pipeline uses PostgreSQL rather than Spark or Kafka: distributed compute and streaming are unnecessary for this batch use case at the documented scale.
 - Previous project notes reported approximately 250,000 records, including inconsistent source labels and blood-pressure values. These are historical observations, not results newly reproduced in this portfolio update.
-- The new mart models and reconciliation test require a full local run before they can be described as validated. A failed dbt test does not roll back previously materialized models.
+- The new marts and reconciliation test passed synthetic CI; the original external dataset and Airflow container still require end-to-end validation. A failed dbt test does not roll back previously materialized models.
 
 ## Repository layout
 
@@ -116,7 +116,7 @@ docker-compose.yml
 
 ## Reproducible benchmarks and integration checks
 
-See [benchmark methodology](docs/benchmark.md). No speedup is claimed until measured. Integration tests require a disposable database named `tumor_pipeline_test` and `ALLOW_DESTRUCTIVE_TESTS=1`. Do not run these tests against the real dataset.
+See [benchmark methodology](docs/benchmark.md). CI run [#3](https://github.com/mundillacarmonasergio-hub/tumor-pipeline/actions/runs/47152356895) passed 16 dbt data tests and 3 models on 1,000 synthetic rows; three isolated ingestion runs yielded median pandas 71.72 ms vs COPY 4.19 ms (17.13x). This is not a full-pipeline or original-dataset benchmark. Integration tests require a disposable database named `tumor_pipeline_test` and `ALLOW_DESTRUCTIVE_TESTS=1`. Do not run these tests against the real dataset.
 
 ## Roadmap
 
@@ -125,10 +125,11 @@ See [benchmark methodology](docs/benchmark.md). No speedup is claimed until meas
 - [x] Airflow orchestration and local Docker environment
 - [x] Analytical mart SQL and reconciliation tests implemented
 - [ ] Execute and capture the expanded pipeline end to end
-- [x] Add synthetic fixture generator and integration test scripts (execution pending)
-- [x] Add reproducible snapshot-row identity and benchmark script (measurements pending)
+- [x] Add synthetic fixture generator and integration test scripts (synthetic CI passed)
+- [x] Add reproducible snapshot-row identity and benchmark script (1,000-row synthetic CI measurement recorded)
 - [ ] Publish a BI dashboard and validated screenshots
-- [ ] Verify CI, lock dependencies and configure scheduled execution
+- [x] Verify synthetic PostgreSQL/dbt CI
+- [ ] Lock dependencies and configure scheduled execution
 
 No clinical classification model is included.
 
