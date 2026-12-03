@@ -39,4 +39,5 @@ jobs:
       - run: python scripts/generate_fixture.py --output data/raw/tumores.csv --rows 1000
       - run: python -m ingest.ingest
       - run: dbt build --project-dir dbt_project --profiles-dir dbt_project
+      - run: python -m scripts.test_ml_export
       - run: python -m scripts.benchmark data/raw/tumores.csv --runs 3
