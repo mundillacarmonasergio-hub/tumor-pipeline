@@ -4,6 +4,10 @@
 
 Supply a reproducible, typed dataset for a downstream educational binary classifier that distinguishes the source labels benign (0) and malignant (1). Model training, evaluation and deployment are separate from this data engineering project.
 
+## Versioned delivery
+
+After a successful `dbt build`, run `python -m scripts.export_ml_dataset` from the repository root. Airflow runs the same command as its final task. It publishes an atomically replaced ZIP in `data/exports/`, named by the source CSV and exported dataset checksums. The ZIP contains `dataset.csv` and `manifest.json` (feature allowlist, target mapping, row counts, class balance, missingness and hashes). A stale checksum, missing class, invalid label or inconsistent row count prevents publication. Older exports remain available; the consumer must select a successful version, not assume the latest filesystem timestamp means a valid run. Do not publish real data or exports in GitHub.
+
 ## Consumer contract
 
 Relation: `staging_ml.ml_tumor_classification` (default dbt target naming).
@@ -11,7 +15,7 @@ Grain: one labeled source row, not necessarily one patient.
 
 Explicit candidate feature allowlist: age, gender, smoking_history, alcohol_consumption, head_injury_history, chronic_illness, diabetes, family_history. Missing features remain null. The availability and timing of every feature still require source validation.
 
-Target: target_malignant. The record_id is metadata for traceability only and must never be used for training. Do not select all columns as predictors.
+Target: target_malignant. The record_id and source_sha256 are metadata for traceability only and must never be used for training. Do not select all columns as predictors.
 
 Excluded: treatment_received, survival_rate_pct, brain_tumor_present, tumor_growth_rate, MRI findings, tumor size/location, genetic risk and other variables whose acquisition timing or semantics are unclear. These exclusions are precautionary, not proof that the remaining data are leakage-free.
 
