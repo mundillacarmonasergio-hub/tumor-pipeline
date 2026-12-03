@@ -22,4 +22,8 @@ with DAG(
         task_id="dbt_build",
         bash_command=f"cd {PROJECT}/dbt_project && {VENV}/dbt build --profiles-dir .",
     )
-    ingest >> dbt_run
+    publish = BashOperator(
+        task_id="publish_ml_dataset",
+        bash_command=f"cd {PROJECT} && {VENV}/python -m scripts.export_ml_dataset",
+    )
+    ingest >> dbt_run >> publish
