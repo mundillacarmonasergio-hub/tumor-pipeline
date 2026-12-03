@@ -10,7 +10,7 @@ A reproducible, local **ELT pipeline** that ingests an external brain-tumor CSV 
 
 ```mermaid
 flowchart LR
-    CSV["External CSV"] --> PY["Python / pandas"]
+    CSV["External CSV"] --> PY["Python / streaming COPY"]
     PY --> RAW[("raw.tumores")]
     RAW --> STG["dbt staging"]
     STG --> M1["Tumor type mart"]
@@ -31,10 +31,10 @@ See [architecture and design decisions](docs/architecture.md) for model grain, f
 
 | Capability | Implementation |
 |---|---|
-| Ingestion | Python, pandas and SQLAlchemy; transactional full refresh |
+| Ingestion | Python, psycopg2 COPY, SHA-256 snapshot detection and transactional full refresh |
 | Storage | PostgreSQL 16; raw, staging and analytical layers |
 | Transformation | dbt SQL models, reusable Yes/No macro, explicit types |
-| Orchestration | Airflow DAG: ingestion → dbt run → dbt test |
+| Orchestration | Airflow DAG: ingestion → dbt build (dependency-aware tests) |
 | Data quality | Key uniqueness, non-null checks, accepted values, age range and aggregate reconciliation |
 | Consumption | Two analytical marts ready for SQL exploration and future BI integration |
 | Environment | Docker Compose and environment-based configuration |
@@ -48,7 +48,7 @@ See [architecture and design decisions](docs/architecture.md) for model grain, f
 | `staging_marts.mart_tumor_type_summary` | One normalized tumor type label | Table |
 | `staging_marts.mart_country_summary` | One normalized country label | Table |
 
-The mart schema name follows dbt's default target/custom-schema naming convention. Neither the source row number nor the staging identifier should be treated as a stable patient identifier.
+The mart schema name follows dbt's default target/custom-schema naming convention. The identity is the CSV row position within a snapshot; it is reproducible on replay of the same file, not a stable patient key across reordered or edited snapshots.
 
 ## Run locally
 
@@ -69,7 +69,7 @@ docker compose logs airflow | grep "Password for user"
 
 On PowerShell, use `Copy-Item .env.example .env` and `docker compose logs airflow | Select-String "Password for user"`.
 
-Open Airflow at http://localhost:8080, sign in as `admin` with the generated password, and trigger the `tumor_pipeline` DAG. Its three tasks execute in sequence. PostgreSQL is exposed locally on port 5440.
+Open Airflow at http://localhost:8080, sign in as `admin` with the generated password, and trigger the `tumor_pipeline` DAG. Its two tasks execute in sequence. PostgreSQL is exposed locally on port 5440.
 
 ### Explore the outputs
 
@@ -88,8 +88,8 @@ These counts and percentages refer to dataset labels, not disease incidence or c
 
 ## Data quality and trade-offs
 
-- The ingestion transaction prevents a failed load from leaving the raw table empty.
-- The full-refresh approach avoids accumulating duplicate rows on repeated loads; it does not retain historical snapshots or implement CDC.
+- The ingestion transaction prevents a failed load from leaving the raw table empty. PostgreSQL COPY streams data from a disk-backed temporary snapshot; SHA-256 detects unchanged inputs, and raw.ingestion_audit stores successful loads. The skip check verifies the previous digest and row count, not the integrity of every row.
+- Changed files are full-refresh snapshots. The loader skips unchanged files; this is file-level change detection, not row-level CDC or incremental upserts. CSV null parsing now follows PostgreSQL COPY semantics.
 - Staging converts empty text, column types, Yes/No values and blood pressure fields.
 - Mart tests check that aggregate counts reconcile to staging, and that component counts add up.
 - The pipeline uses PostgreSQL rather than Spark or Kafka: distributed compute and streaming are unnecessary for this batch use case at the documented scale.
@@ -109,9 +109,14 @@ dbt_project/
   tests/
 ingest/ingest.py
 docs/architecture.md
+scripts/                  # fixture, integration checks, ingestion benchmark
 docker-compose.yml
 .env.example
 ```
+
+## Reproducible benchmarks and integration checks
+
+See [benchmark methodology](docs/benchmark.md). No speedup is claimed until measured. Integration tests require a disposable database named `tumor_pipeline_test` and `ALLOW_DESTRUCTIVE_TESTS=1`. Do not run these tests against the real dataset.
 
 ## Roadmap
 
@@ -120,10 +125,10 @@ docker-compose.yml
 - [x] Airflow orchestration and local Docker environment
 - [x] Analytical mart SQL and reconciliation tests implemented
 - [ ] Execute and capture the expanded pipeline end to end
-- [ ] Add synthetic fixture data and automated integration tests
-- [ ] Introduce a stable source-record key and benchmark ingestion
+- [x] Add synthetic fixture generator and integration test scripts (execution pending)
+- [x] Add reproducible snapshot-row identity and benchmark script (measurements pending)
 - [ ] Publish a BI dashboard and validated screenshots
-- [ ] Configure CI, version locking and scheduled execution
+- [ ] Verify CI, lock dependencies and configure scheduled execution
 
 No clinical classification model is included.
 
