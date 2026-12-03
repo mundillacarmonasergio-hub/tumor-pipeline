@@ -9,6 +9,10 @@ models:
         data_tests:
           - unique
           - not_null
+      - name: source_sha256
+        description: "SHA-256 of source CSV; metadata only, never a predictor."
+        data_tests:
+          - not_null
       - name: age
         description: "Candidate numeric feature; age at prediction time must be established."
       - name: gender
