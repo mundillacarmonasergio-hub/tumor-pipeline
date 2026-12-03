@@ -94,6 +94,10 @@ python -m scripts.ml_contract path/to/bundle.zip
 
 It checks typed CSV values, ordered identities, checksums, target mapping, class counts and missingness without connecting to PostgreSQL. Publication additionally reconciles every candidate feature and label with current staging. These checks detect accidental inconsistencies, not clinical validity or maliciously re-signed data.
 
+### Scale and quality evidence
+
+[CI run #54](https://github.com/mundillacarmonasergio-hub/tumor-pipeline/actions/runs/47159542877) validated the strengthened contract and export flow with 1,000 and 250,000 synthetic records. At the larger scale, ingestion loaded 250,000 rows in 0.635 s (loader-reported wall time on the CI runner), dbt passed 23 tests and 4 models in 2.04 s (dbt-reported execution time), and the independent verifier accepted all 250,000 exported records. These are separate timings, not end-to-end DAG duration. The original source CSV and full Docker/Airflow environment still require separate testing.
+
 ### Explore the outputs
 
 After a successful run:
