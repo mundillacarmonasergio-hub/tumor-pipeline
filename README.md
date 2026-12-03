@@ -77,7 +77,7 @@ Open Airflow at http://localhost:8080, sign in as `admin` with the generated pas
 
 ### Primary output: classification dataset
 
-The new model exposes an explicit candidate feature allowlist and binary label: 0 benign, 1 malignant. Potential post-outcome variables are excluded by default. See [ML consumption contract](docs/ml-consumption.md) for exclusions, split strategy and caveats. Source provenance and timing are not established; no claim that leakage is eliminated. The new ML tests are pending a fresh CI result.
+The new model exposes an explicit candidate feature allowlist and binary label: 0 benign, 1 malignant. Potential post-outcome variables are excluded by default. See [ML consumption contract](docs/ml-consumption.md) for exclusions, split strategy and caveats. Source provenance and timing are not established; no claim that leakage is eliminated. [CI run #17](https://github.com/mundillacarmonasergio-hub/tumor-pipeline/actions/runs/47154516814) verified the ML table with 1,000 synthetic rows: 21 data tests and 4 models passed (25/25, no warnings or errors). Original source and clinical suitability remain unverified.
 
 ### Explore the outputs
 
