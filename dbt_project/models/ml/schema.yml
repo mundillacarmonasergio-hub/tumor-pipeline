@@ -1,0 +1,27 @@
+version: 2
+
+models:
+  - name: ml_tumor_classification
+    description: "Candidate supervised-learning dataset, one row per labeled source record. No clinical validity is claimed. Missing feature values are preserved."
+    columns:
+      - name: record_id
+        description: "Snapshot row identity for traceability only; exclude from model features."
+        data_tests:
+          - unique
+          - not_null
+      - name: source_sha256
+        description: "SHA-256 of source CSV; metadata only, never a predictor."
+        data_tests:
+          - not_null
+      - name: age
+        description: "Candidate numeric feature; age at prediction time must be established."
+      - name: gender
+        description: "Candidate categorical feature; assess fairness and suitability."
+      - name: target_malignant
+        description: "Binary label from tumor_type: 0 benign, 1 malignant. Never use as an input feature."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [0, 1]
+                quote: false

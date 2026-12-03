@@ -7,3 +7,10 @@ models:
   tumor_pipeline:
     staging:
       +materialized: view
+    marts:
+      +materialized: table
+      +schema: marts
+
+    ml:
+      +materialized: table
+      +schema: ml

@@ -1,0 +1,51 @@
+name: Pipeline integration
+on:
+  pull_request:
+  push:
+    branches: [main, 'portfolio/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: pipeline_test
+          POSTGRES_PASSWORD: local_ci_only
+          POSTGRES_DB: tumor_pipeline_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U pipeline_test -d tumor_pipeline_test"
+          --health-interval 10s --health-timeout 5s --health-retries 10
+    env:
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: '5432'
+      POSTGRES_USER: pipeline_test
+      POSTGRES_PASSWORD: local_ci_only
+      POSTGRES_DB: tumor_pipeline_test
+      ALLOW_DESTRUCTIVE_TESTS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install pandas sqlalchemy psycopg2-binary python-dotenv 'dbt-core>=1.10.5,<2' 'dbt-postgres>=1.9,<2'
+      - run: python -m compileall -q ingest scripts
+      - run: python -m scripts.test_ingestion
+      - run: python scripts/generate_fixture.py --output data/raw/tumores.csv --rows 1000
+      - run: python -m ingest.ingest
+      - run: dbt build --project-dir dbt_project --profiles-dir dbt_project
+      - run: python -m scripts.test_ml_export
+      - run: python -m scripts.benchmark data/raw/tumores.csv --runs 3
+      - name: Validate full-size synthetic dataset (250,000 records)
+        run: |
+          python scripts/generate_fixture.py --output data/raw/scale.csv --rows 250000
+          TUMOR_CSV_PATH=data/raw/scale.csv python -m ingest.ingest
+          dbt build --project-dir dbt_project --profiles-dir dbt_project
+          python -m scripts.export_ml_dataset --output /tmp/ml-scale
+          python -m scripts.ml_contract /tmp/ml-scale/*.zip

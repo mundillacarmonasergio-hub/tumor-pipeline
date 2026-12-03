@@ -1,0 +1,44 @@
+version: 2
+
+models:
+  - name: mart_tumor_type_summary
+    description: "Descriptive counts by tumor_type label in the educational dataset. Grain: one row per normalized label."
+    columns:
+      - name: tumor_type
+        description: "Normalized source label; missing values use unknown."
+        data_tests:
+          - unique
+          - not_null
+      - name: record_count
+        description: "Number of staging rows in the label group."
+        data_tests:
+          - not_null
+      - name: records_with_age
+        description: "Number of records with a non-null age."
+      - name: mean_age
+        description: "Mean age among non-null ages, not an epidemiological estimate."
+      - name: presence_flag_true_count
+        description: "Records whose separate presence flag is true."
+      - name: presence_flag_false_count
+        description: "Records whose separate presence flag is false."
+      - name: presence_flag_unknown_count
+        description: "Records with a missing presence flag."
+
+  - name: mart_country_summary
+    description: "Descriptive counts by normalized country label. Grain: one row per country label. Counts do not measure disease incidence."
+    columns:
+      - name: country
+        data_tests:
+          - unique
+          - not_null
+      - name: record_count
+        data_tests:
+          - not_null
+      - name: benign_label_count
+        description: "Rows with the benign label."
+      - name: malignant_label_count
+        description: "Rows with the malignant label."
+      - name: other_label_count
+        description: "Rows with missing or other tumor-type labels."
+      - name: malignant_label_pct
+        description: "Percentage of dataset rows in this group labeled malignant, not population prevalence."
