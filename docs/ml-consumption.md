@@ -1,0 +1,33 @@
+# Machine learning consumption contract
+
+## Objective
+
+Supply a reproducible, typed dataset for a downstream educational binary classifier that distinguishes the source labels benign (0) and malignant (1). Model training, evaluation and deployment are separate from this data engineering project.
+
+## Consumer contract
+
+Relation: `staging_ml.ml_tumor_classification` (default dbt target naming).
+Grain: one labeled source row, not necessarily one patient.
+
+Explicit candidate feature allowlist: age, gender, smoking_history, alcohol_consumption, head_injury_history, chronic_illness, diabetes, family_history. Missing features remain null. The availability and timing of every feature still require source validation.
+
+Target: target_malignant. The record_id is metadata for traceability only and must never be used for training. Do not select all columns as predictors.
+
+Excluded: treatment_received, survival_rate_pct, brain_tumor_present, tumor_growth_rate, MRI findings, tumor size/location, genetic risk and other variables whose acquisition timing or semantics are unclear. These exclusions are precautionary, not proof that the remaining data are leakage-free.
+
+```python
+import pandas as pd
+
+# connection is a configured SQLAlchemy engine or compatible connection.
+features = [
+    "age", "gender", "smoking_history", "alcohol_consumption",
+    "head_injury_history", "chronic_illness", "diabetes", "family_history",
+]
+data = pd.read_sql("select * from staging_ml.ml_tumor_classification", connection)
+X = data[features].copy()
+y = data["target_malignant"].copy()
+```
+
+Before training: validate provenance, label definitions, feature timestamps and duplicate/patient grouping; design a group-aware or temporal split if appropriate. Fit imputation, encoding and scaling on training data only, ideally with a scikit-learn Pipeline. Evaluate on an independent held-out set. Assess class imbalance and subgroup performance. The source does not establish a stable patient key; row-wise splitting alone cannot establish independence.
+
+No claim of medical accuracy, model performance, real patient provenance or clinical suitability is made. dbt tests check structural integrity and label mapping, not clinical validity.
