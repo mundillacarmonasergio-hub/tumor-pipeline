@@ -9,6 +9,7 @@ permissions:
 jobs:
   integration:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:16
@@ -41,3 +42,10 @@ jobs:
       - run: dbt build --project-dir dbt_project --profiles-dir dbt_project
       - run: python -m scripts.test_ml_export
       - run: python -m scripts.benchmark data/raw/tumores.csv --runs 3
+      - name: Validate full-size synthetic dataset (250,000 records)
+        run: |
+          python scripts/generate_fixture.py --output data/raw/scale.csv --rows 250000
+          TUMOR_CSV_PATH=data/raw/scale.csv python -m ingest.ingest
+          dbt build --project-dir dbt_project --profiles-dir dbt_project
+          python -m scripts.export_ml_dataset --output /tmp/ml-scale
+          python -m scripts.ml_contract /tmp/ml-scale/*.zip
