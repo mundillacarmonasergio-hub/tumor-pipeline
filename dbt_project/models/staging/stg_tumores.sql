@@ -1,5 +1,5 @@
 select
-    row_number() over ()                                   as record_id,
+    _source_row                                   as record_id,
     nullif(trim("Age"), '')::int                           as age,
     lower(nullif(trim("Gender"), ''))                      as gender,
     nullif(trim("Country"), '')                            as country,
