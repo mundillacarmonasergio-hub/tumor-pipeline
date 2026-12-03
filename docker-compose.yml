@@ -22,6 +22,7 @@ services:
     volumes:
       - ./airflow/dags:/opt/airflow/dags
       - ./ingest:/opt/airflow/project/ingest
+      - ./scripts:/opt/airflow/project/scripts
       - ./data:/opt/airflow/project/data
       - ./dbt_project:/opt/airflow/project/dbt_project
     depends_on:
