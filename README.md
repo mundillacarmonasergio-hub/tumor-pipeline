@@ -82,7 +82,7 @@ The new model exposes an explicit candidate feature allowlist and binary label: 
 
 ### Deliver data to the ML consumer
 
-Run `python -m scripts.export_ml_dataset` from the repository root with the database environment configured, after a successful dbt build. The Airflow DAG also runs it automatically. The ZIP in `data/exports/` contains the typed feature/label CSV plus a manifest with the source and output SHA-256, feature contract, target mapping, missingness, class counts and row counts. The exporter rejects stale or invalid input and writes the ZIP atomically. Exports are gitignored. See [the consumer contract](docs/ml-consumption.md). The earlier CI result predates this export feature; see the latest workflow for verification.
+Run `python -m scripts.export_ml_dataset` from the repository root with the database environment configured, after a successful dbt build. The Airflow DAG also runs it automatically. The ZIP in `data/exports/` contains the typed feature/label CSV plus a manifest with the source and output SHA-256, feature contract, target mapping, missingness, class counts and row counts. The exporter rejects stale or invalid input and writes the ZIP atomically. Exports are gitignored. See [the consumer contract](docs/ml-consumption.md). [CI run #37](https://github.com/mundillacarmonasergio-hub/tumor-pipeline/actions/runs/47157114516) verified the export contract, checksums, class balance, source provenance and stale-publication rejection with 1,000 synthetic rows; dbt passed 23 tests and 4 models (27/27). Original CSV and Docker/Airflow execution remain unverified.
 
 ### Explore the outputs
 
