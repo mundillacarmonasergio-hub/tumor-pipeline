@@ -14,7 +14,8 @@ flowchart LR
     PY --> RAW[("raw.tumores")]
     RAW --> STG["dbt staging"]
     STG --> ML["ML feature and label table"]
-    ML --> MODEL["Downstream binary classifier (out of scope)"]
+    ML --> PUB["Validated CSV + manifest bundle"]
+    PUB --> MODEL["Downstream binary classifier (out of scope)"]
     ML --> QA
     STG --> M1["Tumor type mart"]
     STG --> M2["Country mart"]
@@ -37,7 +38,7 @@ See [architecture and design decisions](docs/architecture.md) for model grain, f
 | Ingestion | Python, psycopg2 COPY, SHA-256 snapshot detection and transactional full refresh |
 | Storage | PostgreSQL 16; raw, staging and analytical layers |
 | Transformation | dbt SQL models, reusable Yes/No macro, explicit types |
-| Orchestration | Airflow DAG: ingestion → dbt build (dependency-aware tests) |
+| Orchestration | Airflow DAG: ingestion → dbt build (dependency-aware tests) → publish ML dataset |
 | Data quality | Key uniqueness, non-null checks, accepted values, age range and aggregate reconciliation |
 | Consumption | Dedicated candidate ML training dataset plus two supplementary analytical marts |
 | Environment | Docker Compose and environment-based configuration |
@@ -73,11 +74,15 @@ docker compose logs airflow | grep "Password for user"
 
 On PowerShell, use `Copy-Item .env.example .env` and `docker compose logs airflow | Select-String "Password for user"`.
 
-Open Airflow at http://localhost:8080, sign in as `admin` with the generated password, and trigger the `tumor_pipeline` DAG. Its two tasks execute in sequence. PostgreSQL is exposed locally on port 5440.
+Open Airflow at http://localhost:8080, sign in as `admin` with the generated password, and trigger the `tumor_pipeline` DAG. Its three tasks execute in sequence. The last task publishes a versioned CSV/JSON ZIP only after dbt build succeeds. PostgreSQL is exposed locally on port 5440.
 
 ### Primary output: classification dataset
 
 The new model exposes an explicit candidate feature allowlist and binary label: 0 benign, 1 malignant. Potential post-outcome variables are excluded by default. See [ML consumption contract](docs/ml-consumption.md) for exclusions, split strategy and caveats. Source provenance and timing are not established; no claim that leakage is eliminated. [CI run #17](https://github.com/mundillacarmonasergio-hub/tumor-pipeline/actions/runs/47154516814) verified the ML table with 1,000 synthetic rows: 21 data tests and 4 models passed (25/25, no warnings or errors). Original source and clinical suitability remain unverified.
+
+### Deliver data to the ML consumer
+
+Run `python -m scripts.export_ml_dataset` from the repository root with the database environment configured, after a successful dbt build. The Airflow DAG also runs it automatically. The ZIP in `data/exports/` contains the typed feature/label CSV plus a manifest with the source and output SHA-256, feature contract, target mapping, missingness, class counts and row counts. The exporter rejects stale or invalid input and writes the ZIP atomically. Exports are gitignored. See [the consumer contract](docs/ml-consumption.md). The earlier CI result predates this export feature; see the latest workflow for verification.
 
 ### Explore the outputs
 
