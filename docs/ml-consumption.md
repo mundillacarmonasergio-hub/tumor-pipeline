@@ -8,6 +8,10 @@ Supply a reproducible, typed dataset for a downstream educational binary classif
 
 After a successful `dbt build`, run `python -m scripts.export_ml_dataset` from the repository root. Airflow runs the same command as its final task. It publishes an atomically replaced ZIP in `data/exports/`, named by the source CSV and exported dataset checksums. The ZIP contains `dataset.csv` and `manifest.json` (feature allowlist, target mapping, row counts, class balance, missingness and hashes). A stale checksum, missing class, invalid label or inconsistent row count prevents publication. Older exports remain available; the consumer must select a successful version, not assume the latest filesystem timestamp means a valid run. Do not publish real data or exports in GitHub.
 
+## Independent consumer verification
+
+Run `python -m scripts.ml_contract path/to/bundle.zip` before loading a dataset. The shared v1.1 contract checks the CSV digest, exact column order, field types, row identity, source provenance, target distribution and missing-value counts without a database. The exporter runs the same check before atomic publication and compares all candidate features and labels to staging. This detects accidental corruption and inconsistent data; a checksum is not a digital signature or proof of authenticity.
+
 ## Consumer contract
 
 Relation: `staging_ml.ml_tumor_classification` (default dbt target naming).
