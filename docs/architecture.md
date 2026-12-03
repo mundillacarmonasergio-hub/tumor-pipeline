@@ -8,7 +8,8 @@ flowchart LR
     PY --> RAW[("PostgreSQL: raw.tumores")]
     RAW --> STG["dbt: stg_tumores"]
     STG --> ML["dbt: ml_tumor_classification"]
-    ML --> MODEL["Downstream ML (out of scope)"]
+    ML --> PUB["Versioned dataset + manifest"]
+    PUB --> MODEL["Downstream ML (out of scope)"]
     ML --> QA
     STG --> M1["dbt: mart_tumor_type_summary"]
     STG --> M2["dbt: mart_country_summary"]
@@ -36,7 +37,7 @@ The loader uses PostgreSQL COPY and a disk-backed, SHA-256 hashed snapshot. Iden
 
 ## Quality and failure handling
 
-The Airflow DAG runs ingestion followed by dbt build, which tests dependencies in graph order. A single active DAG run and a transaction advisory lock protect cooperating loaders. The staging tests check key completeness, uniqueness, allowed labels and age constraints. Mart tests check uniqueness and completeness of group keys and count reconciliation against staging. A failed downstream test marks the Airflow task as failed; it does not automatically roll back materialized dbt tables. Atomic publication of validated marts would be a further enhancement.
+The Airflow DAG runs ingestion, dbt build (dependency-aware tests), then ML bundle publication. Export reads a repeatable-read database snapshot and rejects stale source checksums or invalid labels before writing a ZIP atomically. A single active DAG run and a transaction advisory lock protect cooperating loaders. The staging tests check key completeness, uniqueness, allowed labels and age constraints. Mart tests check uniqueness and completeness of group keys and count reconciliation against staging. A failed downstream test marks the Airflow task as failed; it does not automatically roll back materialized dbt tables. Atomic publication of validated marts would be a further enhancement.
 
 ## Design choices
 
